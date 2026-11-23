@@ -221,6 +221,7 @@ func (f *fakeStore) SetField(_ context.Context, in FieldUpdate) (*ContentItem, e
 		UpdatedAt:     in.Now,
 	}
 	item.UpdatedAt = in.Now
+	item.UpdatedBy = in.UpdatedBy
 	return cloneContentItem(item), nil
 }
 
@@ -351,6 +352,7 @@ func (f *fakeStore) UpdateTags(_ context.Context, u TagUpdate) (*ContentItem, er
 	draft.UpdatedAt = u.Now
 	item.Draft = &draft
 	item.UpdatedAt = u.Now
+	item.UpdatedBy = u.UpdatedBy
 	return cloneContentItem(item), nil
 }
 
@@ -394,6 +396,7 @@ func (f *fakeStore) MergeTags(_ context.Context, m TagMerge) (*ContentItem, erro
 	}
 	item.Draft = &draft
 	item.UpdatedAt = m.Now
+	item.UpdatedBy = m.UpdatedBy
 	return cloneContentItem(item), nil
 }
 

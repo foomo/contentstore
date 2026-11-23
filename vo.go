@@ -83,6 +83,9 @@ type ContentItem struct {
 	ArchivedAt *time.Time       `json:"archivedAt,omitempty" bson:"archivedAt,omitempty"`
 	CreatedAt  time.Time        `json:"createdAt" bson:"createdAt"`
 	UpdatedAt  time.Time        `json:"updatedAt" bson:"updatedAt"`
+	// UpdatedBy is the author (see WithAuthor) of the write that set UpdatedAt; empty when
+	// that write had none.
+	UpdatedBy string `json:"updatedBy,omitempty" bson:"updatedBy,omitempty"`
 }
 
 // ContentExport is a complete, transportable snapshot of Content Store data.
@@ -188,7 +191,8 @@ type Snapshot struct {
 
 // SnapshotItem is one compact consumer-facing item. UpdatedAt is the time at
 // which the returned representation last changed: publish time for the
-// published view and item update time for the preview view.
+// published view and item update time for the preview view. UpdatedBy is who made
+// that item update (see ContentItem.UpdatedBy); only the preview view carries it.
 type SnapshotItem struct {
 	ID        string        `json:"id"`
 	Key       string        `json:"key,omitempty"`
@@ -200,6 +204,7 @@ type SnapshotItem struct {
 	Fields    ContentFields `json:"fields"`
 	Tags      TagSet        `json:"tags,omitempty"`
 	UpdatedAt time.Time     `json:"updatedAt"`
+	UpdatedBy string        `json:"updatedBy,omitempty"`
 }
 
 // ArchivedSnapshotInput narrows the archived snapshot to the given content types (all when empty).
@@ -231,6 +236,9 @@ type ArchivedContentItem struct {
 	Tags       TagSet        `json:"tags,omitempty"`
 	ArchivedAt time.Time     `json:"archivedAt"`
 	UpdatedAt  time.Time     `json:"updatedAt"`
+	// UpdatedBy is who made the item's last change (see ContentItem.UpdatedBy). An archived
+	// item takes no writes until it is unarchived, so that is normally the archiving.
+	UpdatedBy string `json:"updatedBy,omitempty"`
 }
 
 // UpdateTagsInput changes an item's draft tags (MergeTags and DeleteTag are the other tag

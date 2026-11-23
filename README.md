@@ -19,6 +19,15 @@ It provides:
 Applications supply their own content schemas, locale configuration, ID generator,
 notification adapter, transport, authentication, and logging.
 
+## Authors
+
+The application names who makes a write through the context:
+`contentstore.WithAuthor(ctx, userID)`. Every write that changes an item stores that author
+as its `UpdatedBy`, next to `UpdatedAt`, and a write without one clears it, so nobody is
+credited for a change they didn't make. The preview view (`GetSnapshot`, `ListChildren`,
+`ListTagged`, `GetTreeItem`) and `GetArchivedSnapshot` carry it; the published view doesn't.
+Publishes also record it on the version they create (see Version history).
+
 ## Content trees
 
 A schema becomes a tree container by listing the types it may contain:

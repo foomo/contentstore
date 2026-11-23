@@ -400,11 +400,15 @@ func fieldUpdateDocument(in FieldUpdate) bson.D {
 		{Key: "draft.schemaHash", Value: in.SchemaHash},
 		{Key: "draft.updatedAt", Value: in.Now},
 	}
-	update := bson.D{}
+	set, unset := withUpdatedBy(set, nil, in.UpdatedBy)
 	if in.Value == nil {
-		update = append(update, bson.E{Key: "$unset", Value: bson.D{{Key: fieldPath, Value: ""}}})
+		unset = append(unset, bson.E{Key: fieldPath, Value: ""})
 	} else {
 		set = append(set, bson.E{Key: fieldPath, Value: in.Value})
+	}
+	update := bson.D{}
+	if len(unset) > 0 {
+		update = append(update, bson.E{Key: "$unset", Value: unset})
 	}
 	setOnInsert := bson.D{
 		{Key: "_id", Value: in.NewID},
@@ -420,6 +424,15 @@ func fieldUpdateDocument(in FieldUpdate) bson.D {
 		bson.E{Key: "$inc", Value: bson.D{{Key: "draft.revision", Value: int64(1)}}},
 	)
 	return update
+}
+
+// withUpdatedBy adds the author of a targeted update to it: set when there is one, unset
+// otherwise, as a whole-document write drops an empty UpdatedBy (omitempty).
+func withUpdatedBy(set, unset bson.D, author string) (bson.D, bson.D) {
+	if author == "" {
+		return set, append(unset, bson.E{Key: "updatedBy", Value: ""})
+	}
+	return append(set, bson.E{Key: "updatedBy", Value: author}), unset
 }
 
 // Delete hard-deletes the item by ID. Deleting a missing item is not an error.
@@ -660,7 +673,7 @@ func childProjection(fields []FieldID) bson.D {
 	projection := bson.D{
 		{Key: "key", Value: 1}, {Key: "type", Value: 1}, {Key: "ownerRef", Value: 1},
 		{Key: "parentId", Value: 1}, {Key: "name", Value: 1}, {Key: "archivedAt", Value: 1},
-		{Key: "createdAt", Value: 1}, {Key: "updatedAt", Value: 1},
+		{Key: "createdAt", Value: 1}, {Key: "updatedAt", Value: 1}, {Key: "updatedBy", Value: 1},
 	}
 	for _, snapshot := range []string{"draft", "published"} {
 		for _, f := range []string{"revision", "schemaVersion", "schemaHash", "tags", "createdAt", "updatedAt"} {
@@ -688,11 +701,15 @@ func (p *Persistor) UpdateTags(ctx context.Context, u TagUpdate) (*ContentItem, 
 		{Key: "draft.schemaVersion", Value: u.SchemaVersion},
 		{Key: "draft.schemaHash", Value: u.SchemaHash},
 	}
-	update := bson.D{}
+	set, unset := withUpdatedBy(set, nil, u.UpdatedBy)
 	if len(u.Tags) == 0 {
-		update = append(update, bson.E{Key: "$unset", Value: bson.D{{Key: "draft.tags", Value: ""}}})
+		unset = append(unset, bson.E{Key: "draft.tags", Value: ""})
 	} else {
 		set = append(set, bson.E{Key: "draft.tags", Value: tagsDocument(u.Tags)})
+	}
+	update := bson.D{}
+	if len(unset) > 0 {
+		update = append(update, bson.E{Key: "$unset", Value: unset})
 	}
 	update = append(update,
 		bson.E{Key: "$set", Value: set},
@@ -722,8 +739,7 @@ func (p *Persistor) MergeTags(ctx context.Context, m TagMerge) (*ContentItem, er
 	} else {
 		filter = append(filter, bson.E{Key: "published.revision", Value: *m.ExpectedPublishedRevision})
 	}
-	set := bson.D{{Key: "updatedAt", Value: m.Now}}
-	unset := bson.D{}
+	set, unset := withUpdatedBy(bson.D{{Key: "updatedAt", Value: m.Now}}, bson.D{}, m.UpdatedBy)
 	// An emptied set is unset, as UpdateTags stores an item without tags.
 	setTags := func(field string, tags TagSet) {
 		if len(tags) == 0 {

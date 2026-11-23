@@ -78,6 +78,7 @@ func (e *Engine) UpdateTags(ctx context.Context, input UpdateTagsInput) (*Conten
 			SchemaVersion:    schema.Version,
 			SchemaHash:       schema.Hash,
 			Now:              time.Now().UTC(),
+			UpdatedBy:        authorFrom(ctx),
 		})
 		if errors.Is(err, ErrConflict) {
 			return nil, true, nil
@@ -271,6 +272,7 @@ func (e *Engine) rewriteItemTags(ctx context.Context, id, publishedOp string, re
 			SchemaVersion:    schema.Version,
 			SchemaHash:       schema.Hash,
 			Now:              time.Now().UTC(),
+			UpdatedBy:        authorFrom(ctx),
 		}
 		if item.Published != nil {
 			write.ExpectedPublishedRevision = new(item.Published.Revision)

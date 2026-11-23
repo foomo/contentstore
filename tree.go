@@ -64,6 +64,7 @@ func (e *Engine) Move(ctx context.Context, input MoveInput) (*ContentItem, error
 		}
 		item.ParentID, item.Name = parentID, name
 		item.UpdatedAt = time.Now().UTC()
+		item.UpdatedBy = authorFrom(ctx)
 		if err := e.store.Upsert(ctx, item, nil); err != nil {
 			return internalErr(err, "move failed")
 		}

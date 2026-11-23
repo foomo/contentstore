@@ -42,7 +42,9 @@ type FieldUpdate struct {
 	SchemaVersion string
 	SchemaHash    string
 	Now           time.Time
-	NewID         string
+	// UpdatedBy is the author of the write (see ContentItem.UpdatedBy); empty clears it.
+	UpdatedBy string
+	NewID     string
 }
 
 // TreeStore is the optional persistence contract for content trees. *Persistor
@@ -130,6 +132,8 @@ type TagMerge struct {
 	SchemaVersion string
 	SchemaHash    string
 	Now           time.Time
+	// UpdatedBy is the author of the write (see ContentItem.UpdatedBy); empty clears it.
+	UpdatedBy string
 }
 
 // TagQuery selects one page of a tag ranking.
@@ -159,6 +163,8 @@ type TagUpdate struct {
 	SchemaVersion string
 	SchemaHash    string
 	Now           time.Time
+	// UpdatedBy is the author of the write (see ContentItem.UpdatedBy); empty clears it.
+	UpdatedBy string
 }
 
 // ScheduleStore is the optional persistence contract for scheduled actions. *Persistor

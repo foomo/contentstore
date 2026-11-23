@@ -32,9 +32,10 @@ var _ ContentVersions = (*Engine)(nil)
 
 type authorKey struct{}
 
-// WithAuthor returns a context that attributes the versions published with it to author,
-// e.g. an editor's user ID (see ContentVersion.PublishedBy). Scheduled publishes take the
-// author of the context given to RunDueActions.
+// WithAuthor returns a context that attributes the writes made with it to author, e.g. an
+// editor's user ID: the items it changes (see ContentItem.UpdatedBy) and the versions it
+// publishes (see ContentVersion.PublishedBy). Scheduled actions take the author of the
+// context given to RunDueActions.
 func WithAuthor(ctx context.Context, author string) context.Context {
 	return context.WithValue(ctx, authorKey{}, author)
 }
@@ -341,7 +342,7 @@ func (e *Engine) RestoreVersion(ctx context.Context, input RestoreVersionInput) 
 		}
 	}
 
-	restore := func(_ context.Context, item *ContentItem) (bool, error) {
+	restore := func(ctx context.Context, item *ContentItem) (bool, error) {
 		if err := rejectArchived(item); err != nil {
 			return false, err
 		}
@@ -365,6 +366,7 @@ func (e *Engine) RestoreVersion(ctx context.Context, input RestoreVersionInput) 
 			UpdatedAt:     now,
 		}
 		item.UpdatedAt = now
+		item.UpdatedBy = authorFrom(ctx)
 		return true, nil
 	}
 	// Outside the tree the draft is replaced only if it is still the one checked, so a

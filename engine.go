@@ -180,6 +180,7 @@ func (e *Engine) saveDraft(ctx context.Context, item *ContentItem, input SaveDra
 		item.OwnerRef = input.OwnerRef
 	}
 	item.UpdatedAt = now
+	item.UpdatedBy = authorFrom(ctx)
 
 	if err := e.store.Upsert(ctx, item, expected); err != nil {
 		if errors.Is(err, ErrConflict) {
@@ -239,6 +240,7 @@ func (e *Engine) SetFieldValue(ctx context.Context, input SetFieldValueInput) (*
 		SchemaVersion: schema.Version,
 		SchemaHash:    schema.Hash,
 		Now:           time.Now().UTC(),
+		UpdatedBy:     authorFrom(ctx),
 		NewID:         e.newID(),
 	})
 	if err != nil {
@@ -309,7 +311,7 @@ func (e *Engine) Publish(ctx context.Context, match ContentItemMatch) (*ContentI
 	return item, nil
 }
 
-func (e *Engine) publish(_ context.Context, item *ContentItem) (bool, error) {
+func (e *Engine) publish(ctx context.Context, item *ContentItem) (bool, error) {
 	if err := rejectArchived(item); err != nil {
 		return false, err
 	}
@@ -338,6 +340,7 @@ func (e *Engine) publish(_ context.Context, item *ContentItem) (bool, error) {
 	}
 	item.Published = &published
 	item.UpdatedAt = now
+	item.UpdatedBy = authorFrom(ctx)
 	return true, nil
 }
 
@@ -360,7 +363,7 @@ func (e *Engine) Unpublish(ctx context.Context, match ContentItemMatch) (*Conten
 // unpublish drops the item's published snapshot, reporting whether there was one. The
 // write replaces the whole document: a partial $set could not clear the omitempty
 // published field (see Unarchive and archive_integration_test.go).
-func (e *Engine) unpublish(_ context.Context, item *ContentItem) (bool, error) {
+func (e *Engine) unpublish(ctx context.Context, item *ContentItem) (bool, error) {
 	if err := rejectArchived(item); err != nil {
 		return false, err
 	}
@@ -369,6 +372,7 @@ func (e *Engine) unpublish(_ context.Context, item *ContentItem) (bool, error) {
 	}
 	item.Published = nil
 	item.UpdatedAt = time.Now().UTC()
+	item.UpdatedBy = authorFrom(ctx)
 	return true, nil
 }
 
@@ -395,6 +399,7 @@ func (e *Engine) Archive(ctx context.Context, match ContentItemMatch) (*ContentI
 		now := time.Now().UTC()
 		item.ArchivedAt = &now
 		item.UpdatedAt = now
+		item.UpdatedBy = authorFrom(ctx)
 		return true, nil
 	})
 	if err != nil {
@@ -419,6 +424,7 @@ func (e *Engine) Unarchive(ctx context.Context, match ContentItemMatch) (*Conten
 		item.ArchivedAt = nil
 		item.Published = nil
 		item.UpdatedAt = time.Now().UTC()
+		item.UpdatedBy = authorFrom(ctx)
 		return true, nil
 	})
 	if err != nil {
@@ -554,6 +560,7 @@ func toSnapshotItem(view SnapshotView, item *ContentItem) (SnapshotItem, bool) {
 		out.Tags = item.Draft.Tags
 		out.State = item.State()
 		out.UpdatedAt = item.UpdatedAt
+		out.UpdatedBy = item.UpdatedBy
 	default:
 		return SnapshotItem{}, false
 	}
@@ -585,6 +592,7 @@ func (e *Engine) GetArchivedSnapshot(ctx context.Context, input ArchivedSnapshot
 			Tags:       item.Draft.Tags,
 			ArchivedAt: *item.ArchivedAt,
 			UpdatedAt:  item.UpdatedAt,
+			UpdatedBy:  item.UpdatedBy,
 		})
 		// Revision is the newest item UpdatedAt so an unchanged snapshot is stable.
 		if rev := item.UpdatedAt.UnixNano(); rev > snapshot.Revision {
