@@ -668,11 +668,11 @@ func snapshotPath(view SnapshotView) string {
 }
 
 // childProjection keeps everything but the snapshot field sets, of which it keeps only
-// the requested fields (none for an empty list). Tags are always kept.
+// the requested fields (none for an empty list). Tags and access are always kept.
 func childProjection(fields []FieldID) bson.D {
 	projection := bson.D{
 		{Key: "key", Value: 1}, {Key: "type", Value: 1}, {Key: "ownerRef", Value: 1},
-		{Key: "parentId", Value: 1}, {Key: "name", Value: 1}, {Key: "archivedAt", Value: 1},
+		{Key: "parentId", Value: 1}, {Key: "name", Value: 1}, {Key: "access", Value: 1}, {Key: "archivedAt", Value: 1},
 		{Key: "createdAt", Value: 1}, {Key: "updatedAt", Value: 1}, {Key: "updatedBy", Value: 1},
 	}
 	for _, snapshot := range []string{"draft", "published"} {

@@ -70,7 +70,8 @@ type ContentSnapshot struct {
 // ParentID and Name place an item of a tree type in its content tree (see
 // ContentTypeSchema.ChildTypes). Like Key and OwnerRef they are structural and not
 // versioned: a move or rename applies to the draft and published views at once. An empty
-// ParentID with a Name means root level; items of other types carry neither.
+// ParentID with a Name means root level; items of other types carry neither. Access, the
+// grants of a tree item (see ContentAccess), is structural too.
 type ContentItem struct {
 	ID         string           `json:"id" bson:"_id"`
 	Key        string           `json:"key,omitempty" bson:"key,omitempty"`
@@ -78,6 +79,7 @@ type ContentItem struct {
 	OwnerRef   *OwnerRef        `json:"ownerRef,omitempty" bson:"ownerRef,omitempty"`
 	ParentID   string           `json:"parentId,omitempty" bson:"parentId,omitempty"`
 	Name       string           `json:"name,omitempty" bson:"name,omitempty"`
+	Access     *Access          `json:"access,omitempty" bson:"access,omitempty"`
 	Draft      *ContentSnapshot `json:"draft,omitempty" bson:"draft,omitempty"`
 	Published  *ContentSnapshot `json:"published,omitempty" bson:"published,omitempty"`
 	ArchivedAt *time.Time       `json:"archivedAt,omitempty" bson:"archivedAt,omitempty"`
@@ -86,6 +88,38 @@ type ContentItem struct {
 	// UpdatedBy is the author (see WithAuthor) of the write that set UpdatedAt; empty when
 	// that write had none.
 	UpdatedBy string `json:"updatedBy,omitempty" bson:"updatedBy,omitempty"`
+}
+
+// Access holds the grants of a tree item: who may do what with it and, as the application
+// decides, with the items below it (see ContentAccess). The engine stores and returns it but
+// never evaluates it. Revision counts its changes for SetAccess's compare-and-swap; UpdatedAt
+// and UpdatedBy (see WithAuthor) tell when, and by whom, it last changed.
+type Access struct {
+	// Grants are sorted by principal, then role.
+	Grants []Grant `json:"grants,omitempty" bson:"grants,omitempty"`
+	// StopInheritance marks an item that doesn't take grants from above. The engine only
+	// stores it; what it stops is the application's choice.
+	StopInheritance bool      `json:"stopInheritance,omitempty" bson:"stopInheritance,omitempty"`
+	Revision        int64     `json:"revision" bson:"revision"`
+	UpdatedAt       time.Time `json:"updatedAt" bson:"updatedAt"`
+	UpdatedBy       string    `json:"updatedBy,omitempty" bson:"updatedBy,omitempty"`
+}
+
+// Grant gives a principal (e.g. "group:editors") a role (e.g. "edit"). Both are the
+// application's identifiers; the engine doesn't interpret them.
+type Grant struct {
+	Principal string `json:"principal" bson:"principal"`
+	Role      string `json:"role" bson:"role"`
+}
+
+// SetAccessInput replaces the grants and the stop flag of a tree item. ExpectedRevision is
+// optional: nil writes unconditionally, any other value only over that access revision (0
+// for an item whose access was never set).
+type SetAccessInput struct {
+	Match            ContentItemMatch `json:"match"`
+	Grants           []Grant          `json:"grants,omitempty"`
+	StopInheritance  bool             `json:"stopInheritance,omitempty"`
+	ExpectedRevision *int64           `json:"expectedRevision,omitempty"`
 }
 
 // ContentExport is a complete, transportable snapshot of Content Store data.
@@ -192,7 +226,8 @@ type Snapshot struct {
 // SnapshotItem is one compact consumer-facing item. UpdatedAt is the time at
 // which the returned representation last changed: publish time for the
 // published view and item update time for the preview view. UpdatedBy is who made
-// that item update (see ContentItem.UpdatedBy); only the preview view carries it.
+// that item update (see ContentItem.UpdatedBy); only the preview view carries it. Access,
+// like the placement, is the same in both views.
 type SnapshotItem struct {
 	ID        string        `json:"id"`
 	Key       string        `json:"key,omitempty"`
@@ -200,6 +235,7 @@ type SnapshotItem struct {
 	OwnerRef  *OwnerRef     `json:"ownerRef,omitempty"`
 	ParentID  string        `json:"parentId,omitempty"`
 	Name      string        `json:"name,omitempty"`
+	Access    *Access       `json:"access,omitempty"`
 	State     string        `json:"state"`
 	Fields    ContentFields `json:"fields"`
 	Tags      TagSet        `json:"tags,omitempty"`
@@ -232,6 +268,7 @@ type ArchivedContentItem struct {
 	OwnerRef   *OwnerRef     `json:"ownerRef,omitempty"`
 	ParentID   string        `json:"parentId,omitempty"`
 	Name       string        `json:"name,omitempty"`
+	Access     *Access       `json:"access,omitempty"`
 	Fields     ContentFields `json:"fields"`
 	Tags       TagSet        `json:"tags,omitempty"`
 	ArchivedAt time.Time     `json:"archivedAt"`
@@ -358,11 +395,13 @@ type TreeItem struct {
 	Path      string       `json:"path,omitempty"`
 }
 
-// TreeRef identifies an ancestor in a TreeItem.
+// TreeRef identifies an ancestor in a TreeItem, with its access, so the application can
+// work out inherited grants from one read.
 type TreeRef struct {
-	ID   string      `json:"id"`
-	Type ContentType `json:"type"`
-	Name string      `json:"name"`
+	ID     string      `json:"id"`
+	Type   ContentType `json:"type"`
+	Name   string      `json:"name"`
+	Access *Access     `json:"access,omitempty"`
 }
 
 // SchemasResult exposes the registered content schemas.

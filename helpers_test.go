@@ -509,6 +509,11 @@ func cloneContentItem(item *ContentItem) *ContentItem {
 		owner := *item.OwnerRef
 		clone.OwnerRef = &owner
 	}
+	if item.Access != nil {
+		access := *item.Access
+		access.Grants = slices.Clone(access.Grants)
+		clone.Access = &access
+	}
 	if item.ArchivedAt != nil {
 		archivedAt := *item.ArchivedAt
 		clone.ArchivedAt = &archivedAt
