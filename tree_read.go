@@ -155,7 +155,7 @@ func newTreeItem(view SnapshotView, item *ContentItem, ancestors []*ContentItem)
 	out := &TreeItem{Item: snapshotItem, Ancestors: make([]TreeRef, 0, len(ancestors))}
 	segments := make([]string, 0, len(ancestors)+1)
 	for _, ancestor := range ancestors {
-		out.Ancestors = append(out.Ancestors, TreeRef{ID: ancestor.ID, Type: ancestor.Type, Name: ancestor.Name})
+		out.Ancestors = append(out.Ancestors, TreeRef{ID: ancestor.ID, Type: ancestor.Type, Name: ancestor.Name, Access: ancestor.Access})
 		segments = append(segments, ancestor.Name)
 	}
 	if item.Name != "" {

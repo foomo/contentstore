@@ -47,13 +47,15 @@ const (
 	// published tags; one that changed only its draft tags reports OpSaveDraft.
 	OpMergeTags = "mergeTags"
 	OpDeleteTag = "deleteTag"
+	// OpSetAccess reports a change of a tree item's access (see ContentAccess).
+	OpSetAccess = "setAccess"
 )
 
 // ContentChange describes a successful content write so consuming applications
 // can invalidate the configured published or preview representation. ID and Key
 // identify the written item (both empty for OpContentReset). A change to a tree
-// container (publish, unpublish, archive, move) can change the visibility or path of
-// its whole subtree, which emits no events of its own.
+// container (publish, unpublish, archive, move, setAccess) can change the visibility, path
+// or inherited access of its whole subtree, which emits no events of its own.
 type ContentChange struct {
 	Type     ContentType
 	OwnerRef *OwnerRef

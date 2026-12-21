@@ -98,6 +98,9 @@ func validateContentExport(export ContentExport) error {
 	if err := validateContentTags(export.Items); err != nil {
 		return err
 	}
+	if err := validateContentAccess(export.Items); err != nil {
+		return err
+	}
 	checksum, err := contentItemsChecksum(export.Items)
 	if err != nil {
 		return fmt.Errorf("calculate content export checksum: %w", err)

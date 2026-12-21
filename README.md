@@ -10,6 +10,7 @@ It provides:
 - optimistic concurrency and atomic field updates;
 - a schema registry with localized field validation and optional per-field size limits;
 - opt-in content trees (folders) with path lookups and paginated child listings;
+- access grants on tree items, stored and returned for the application to enforce;
 - opt-in weighted tags with filters, index-backed rankings, tag counts and tag merges;
 - opt-in scheduled publish, unpublish and archive actions;
 - opt-in version history of published content, with diffs and restore;
@@ -26,7 +27,8 @@ The application names who makes a write through the context:
 as its `UpdatedBy`, next to `UpdatedAt`, and a write without one clears it, so nobody is
 credited for a change they didn't make. The preview view (`GetSnapshot`, `ListChildren`,
 `ListTagged`, `GetTreeItem`) and `GetArchivedSnapshot` carry it; the published view doesn't.
-Publishes also record it on the version they create (see Version history).
+Publishes also record it on the version they create (see Version history). An access change
+records its author on the access, not on the item (see Access).
 
 ## Content trees
 
@@ -61,6 +63,44 @@ that aren't tree types are unaffected.
 Placement changes don't touch snapshot timestamps: moving an item, or unpublishing one of
 its ancestors, doesn't change the `UpdatedAt` of the items it affects. Use change events
 (`OpMove`, `OpUnpublish`, ...) to detect tree changes.
+
+## Access
+
+A tree item can carry grants: who may do what with it and, as the application decides,
+with the items below it. The engine stores and returns them; it never checks them.
+
+```go
+item, err := engine.SetAccess(ctx, contentstore.SetAccessInput{
+	Match: contentstore.ContentItemMatch{ID: folderID},
+	Grants: []contentstore.Grant{
+		{Principal: "everyone", Role: "read"},
+		{Principal: "group:editors", Role: "edit"},
+	},
+	StopInheritance:  false,
+	ExpectedRevision: &revision, // nil writes unconditionally
+})
+```
+
+- **Opaque.** A grant is a principal and a role, both the application's identifiers (each
+  at most 256 bytes, no control characters, no surrounding spaces). An item takes at most
+  100 grants, each pair once; they are stored sorted by principal, then role.
+  `StopInheritance` is stored for the application, which decides what it stops.
+- **Structural.** Like placement, access is not part of the draft or published snapshot.
+  It isn't versioned or restored, applies to both views at once, and leaves the item's draft
+  revision, state, `UpdatedAt` and `UpdatedBy` alone.
+- **Revisions and authors.** `SetAccess` (on `ContentAccess`) replaces an item's grants and
+  stop flag. It runs in a tree transaction and, with `ExpectedRevision`, is a compare-and-swap
+  on the access revision (0 for an item whose access was never set). The access records its
+  own revision, `UpdatedAt` and `UpdatedBy` (see Authors). Clearing it keeps the revision
+  count. An unchanged access writes nothing; a change emits `OpSetAccess`.
+- **Reads.** `ContentItem.Access`, and `Access` on every `SnapshotItem` (`GetSnapshot`,
+  `ListChildren`, `ListTagged`, `GetTreeItem`), on `ArchivedContentItem` and on each ancestor
+  of a `TreeItem`. So one `GetTreeItem` gives everything an application needs to work out an
+  item's inherited grants, and one `GetSnapshot` of the container types gives them for a
+  whole tree.
+- **Cascades.** Access moves with its item, stays while it is archived (an archived item's
+  access can't change), is deleted with it, and is part of `ExportContent` and
+  `ReplaceContent`, which checks it like `SetAccess` would.
 
 ## Tags
 

@@ -542,6 +542,7 @@ func toSnapshotItem(view SnapshotView, item *ContentItem) (SnapshotItem, bool) {
 		OwnerRef: item.OwnerRef,
 		ParentID: item.ParentID,
 		Name:     item.Name,
+		Access:   item.Access,
 	}
 	switch view {
 	case SnapshotViewPublished:
@@ -588,6 +589,7 @@ func (e *Engine) GetArchivedSnapshot(ctx context.Context, input ArchivedSnapshot
 			OwnerRef:   item.OwnerRef,
 			ParentID:   item.ParentID,
 			Name:       item.Name,
+			Access:     item.Access,
 			Fields:     item.Draft.Fields,
 			Tags:       item.Draft.Tags,
 			ArchivedAt: *item.ArchivedAt,
